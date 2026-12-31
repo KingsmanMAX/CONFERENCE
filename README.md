@@ -4,7 +4,7 @@ A sample ESG conference site with an assistant that plans your day. It is built 
 
 ![The assistant asks before it swaps two sessions that clash](docs/assistant.png)
 
-[Open the live demo](https://kingsmanmax.github.io/CONFERENCE/)
+[Open the live demo](https://kingsmanmax.github.io/CONFERENCE/about/)
 
 TableMark Conference is a demo. The event, its speakers and its sessions are invented. ESG stands for environmental, social and governance.
 
