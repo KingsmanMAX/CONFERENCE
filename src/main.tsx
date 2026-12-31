@@ -10,7 +10,7 @@ import './styles.css';
 import { App } from './App.tsx';
 
 const siteKey: string | undefined = import.meta.env.VITE_TENSORPASS_SITE_KEY || undefined;
-const client = new AiConnect({ signInCallback: '/callback.html', ...(siteKey && { siteKey }) });
+const client = new AiConnect({ signInCallback: `${import.meta.env.BASE_URL}callback.html`, ...(siteKey && { siteKey }) });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

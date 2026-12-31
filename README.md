@@ -4,6 +4,8 @@ A conference programme with an assistant that plans your two days. It is built w
 
 ![The assistant asks before it swaps two sessions that clash](docs/assistant.png)
 
+[Open the live demo](https://kingsmanmax.github.io/CONFERENCE/)
+
 Fieldwork is a made up event. Its speakers and sessions are invented for this demo.
 
 ## What it does
@@ -20,7 +22,7 @@ npm install
 npm run dev
 ```
 
-For the free answers and the TensorPass sign in, create a site key, copy `.env.example` to `.env.local` and paste the key there:
+The site key in `.env.production` is public and works only on this demo's domain and on localhost. To host your own copy, create a key for your domain and replace it, and change `base` in `vite.config.ts` to your path:
 
 ```bash
 npx @tensorpass/aiconnect site-key your-domain.example
