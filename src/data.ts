@@ -1,74 +1,82 @@
-// Everything in the sample account. The bank, people, shops, fees and money are invented for this demo.
+// The programme of TableMark Conference, a sample ESG event. The event, its speakers and its sessions are invented for this demo.
 
-export type Category = 'Food' | 'Transport' | 'Bills' | 'Fun' | 'Shopping' | 'People' | 'Savings' | 'Income';
-export const SPEND: Category[] = ['Food', 'Transport', 'Bills', 'Fun', 'Shopping', 'People'];
+export type TrackId = 'plenary' | 'climate' | 'finance' | 'circular';
+export type Pillar = 'Environmental' | 'Social' | 'Governance';
+export type Format = 'Talk' | 'Panel' | 'Workshop';
 
-export interface Entry { id: string; name: string; category: Category; amount: number; at: string }
-export interface Goal { id: string; name: string; target: number; saved: number }
-export interface State { balance: number; frozen: boolean; goals: Goal[]; entries: Entry[] }
-
-export const CONTACTS = [
-  { id: 'bola', name: 'Bola Adewumi', bank: 'Trustova' },
-  { id: 'chidi', name: 'Chidi Nwankwo', bank: 'Trustova' },
-  { id: 'halima', name: 'Halima Yaro', bank: 'Another bank' },
-  { id: 'seyi', name: 'Seyi Coker', bank: 'Another bank' },
-];
-
-export const BILLS = [
-  { id: 'airtime', name: 'Airtime' },
-  { id: 'power', name: 'Electricity' },
-  { id: 'internet', name: 'Internet' },
-  { id: 'tv', name: 'TV' },
-];
-
-// Name, category, amount and how many days ago.
-const history: [string, Category, number, number][] = [
-  ['Mama T Kitchen', 'Food', -4200, 0], ['City Ride', 'Transport', -1850, 0], ['Airtime', 'Bills', -2000, 1],
-  ['Corner Grocery', 'Food', -13400, 2], ['Bola Adewumi', 'People', -10000, 3], ['Film Night', 'Fun', -5500, 4],
-  ['Salary', 'Income', 203000, 5], ['Electricity', 'Bills', -15000, 6], ['Danfo Pass', 'Transport', -6000, 8],
-  ['Mama T Kitchen', 'Food', -3800, 9], ['Street Style', 'Shopping', -18500, 12], ['Internet', 'Bills', -12000, 14],
-  ['Corner Grocery', 'Food', -11250, 17], ['City Ride', 'Transport', -2400, 19], ['Game Pass', 'Fun', -3600, 22],
-  ['Suya Spot', 'Food', -5200, 25], ['Chidi Nwankwo', 'People', -8000, 27],
-  ['Corner Grocery', 'Food', -9800, 32], ['Salary', 'Income', 203000, 35], ['Electricity', 'Bills', -12500, 37],
-  ['City Ride', 'Transport', -1600, 40], ['Mama T Kitchen', 'Food', -3500, 42], ['Internet', 'Bills', -12000, 44],
-  ['Danfo Pass', 'Transport', -6000, 46], ['Book Nook', 'Shopping', -7400, 50], ['Film Night', 'Fun', -5500, 53],
-];
-
-export function sample(now = Date.now()): State {
-  return {
-    balance: 125000,
-    frozen: false,
-    goals: [
-      { id: 'phone', name: 'New phone', target: 350000, saved: 262500 },
-      { id: 'laptop', name: 'Laptop', target: 650500, saved: 325000 },
-      { id: 'car', name: 'Car', target: 3200000, saved: 1280000 },
-      { id: 'shoes', name: 'Running shoes', target: 35500, saved: 17750 },
-    ],
-    entries: history.map(([name, category, amount, days], i) => (
-      { id: `h${i}`, name, category, amount, at: new Date(now - days * 86400000 - 3600000).toISOString() })),
-  };
+export interface Session {
+  id: string;
+  title: string;
+  speaker: string;
+  start: string;
+  end: string;
+  track: TrackId;
+  pillar: Pillar;
+  format: Format;
+  summary: string;
 }
 
-export const FEES = [
-  { name: 'Monthly fee', cost: 'Free', note: 'No charge for keeping an account.' },
-  { name: 'Send to Trustova', cost: 'Free', note: 'Any amount, any time.' },
-  { name: 'Send to another bank', cost: 'Free', note: 'In this demo. A real bank may charge.' },
-  { name: 'Freeze a card', cost: 'Free', note: 'As often as you like.' },
-  { name: 'New card', cost: '₦1,000', note: 'Covers printing and delivery.' },
+export const EVENT = {
+  name: 'TableMark Conference',
+  iso: '2027-11-18',
+  date: 'Thursday 18 November 2027',
+  time: '8:30 AM to 2:30 PM',
+  venue: 'Victoria Island, Lagos',
+  opens: '2027-11-18T08:30:00+01:00',
+};
+
+export const TRACKS: { id: Exclude<TrackId, 'plenary'>; name: string; short: string; summary: string }[] = [
+  { id: 'climate', name: 'Climate Action & Net-Zero Strategies', short: 'Climate Action',
+    summary: 'Cutting emissions, planning for a changing climate and making commitments a business can keep.' },
+  { id: 'finance', name: 'Sustainable Finance & Impact Investing', short: 'Sustainable Finance',
+    summary: 'Finding credit, grants and investors for growth that is good for people and the planet.' },
+  { id: 'circular', name: 'Circular Economy & Sustainable Supply Chains', short: 'Circular Economy',
+    summary: 'Wasting less, using resources well and buying from suppliers who treat people fairly.' },
 ];
 
-export const TIPS = [
-  { name: 'Keep your PIN secret', text: 'No bank needs your PIN, password or one time code. Never share them.' },
-  { name: 'Slow down', text: 'Scams rush you. Stop, breathe and check before you pay.' },
-  { name: 'Call back', text: 'Hang up and ring the number on your card, not the one that called you.' },
-  { name: 'Check the name', text: 'Read the name on the screen before you send. Ask if it looks wrong.' },
+export const SPEAKERS = [
+  { name: 'Adaeze Nwoko', role: 'Climate policy adviser' },
+  { name: 'Tunde Bakare-Cole', role: 'Impact investor' },
+  { name: 'Halima Sani-Rufai', role: 'Factory owner' },
+  { name: 'Emeka Oduya', role: 'Solar engineer' },
+  { name: 'Folake Ajanaku', role: 'Supply chain lead' },
 ];
 
-export const MESSAGES = [
-  { from: 'Bank alert', text: 'Your account will close today. Reply with your PIN to keep it open.', scam: true, why: 'It rushes you and asks for your PIN. A bank will never do that.' },
-  { from: 'Trustova app', text: 'You sent ₦4,200 to Mama T Kitchen. Not you? Freeze your card in the app.', scam: false, why: 'It tells you what happened and sends you to the app. It asks for nothing secret.' },
-  { from: 'Prize team', text: 'You won ₦500,000! Pay a ₦5,000 release fee to claim it.', scam: true, why: 'Real prizes do not ask you to pay first.' },
-  { from: 'New number', text: 'Hi, it is me. I lost my phone. Please send ₦20,000 now, I will explain later.', scam: true, why: 'Call the person on their old number first. This trick copies people you know.' },
+export const BREAKS = [
+  { name: 'Registration', start: '08:30', end: '09:00' },
+  { name: 'Lunch', start: '13:00', end: '13:45' },
 ];
 
-export const naira = (amount: number): string => `${amount < 0 ? '-' : ''}₦${Math.abs(amount).toLocaleString('en-NG')}`;
+type Row = [string, string, string, string, string, TrackId, Pillar, Format, string];
+const rows: Row[] = [
+  ['opening', 'Green, resilient and profitable', 'Adaeze Nwoko', '09:00', '09:45', 'plenary', 'Governance', 'Talk', 'Why small businesses gain the most when they start early on ESG.'],
+  ['energy-bill', 'Cut your energy bill first', 'Emeka Oduya', '10:00', '10:45', 'climate', 'Environmental', 'Talk', 'Five checks that lower costs and emissions in a small factory.'],
+  ['green-loan', 'What green lenders look for', 'Tunde Bakare-Cole', '10:00', '10:45', 'finance', 'Governance', 'Talk', 'The records, numbers and plans that get a loan approved.'],
+  ['waste-value', 'Turning waste into income', 'Halima Sani-Rufai', '10:00', '10:45', 'circular', 'Environmental', 'Talk', 'How one food processor sells what it used to throw away.'],
+  ['carbon-count', 'Count your carbon', 'Emeka Oduya', '11:00', '12:00', 'climate', 'Environmental', 'Workshop', 'Work out your first carbon footprint with a simple sheet.'],
+  ['deal-room', 'Deal Room', 'Tunde Bakare-Cole', '11:00', '13:00', 'finance', 'Governance', 'Workshop', 'Short one to one meetings between business owners and funders.'],
+  ['fair-supply', 'Know your suppliers', 'Folake Ajanaku', '11:00', '12:00', 'circular', 'Social', 'Workshop', 'Map your supply chain and spot unfair or unsafe work.'],
+  ['flood-ready', 'Ready for floods and heat', 'Adaeze Nwoko', '12:15', '13:00', 'climate', 'Environmental', 'Talk', 'Simple plans that keep a business open in extreme weather.'],
+  ['women-supply', 'Buying from women-led firms', 'Folake Ajanaku', '12:15', '13:00', 'circular', 'Social', 'Panel', 'Buyers and owners on what makes these contracts work.'],
+  ['closing', 'Awards and next steps', 'All speakers', '13:45', '14:30', 'plenary', 'Social', 'Panel', 'Awards for small businesses, then one action from each speaker.'],
+];
+export const SESSIONS: Session[] = rows.map(([id, title, speaker, start, end, track, pillar, format, summary]) => (
+  { id, title, speaker, start, end, track, pillar, format, summary }));
+
+export const PILLARS: { id: Pillar; summary: string; areas: string[] }[] = [
+  { id: 'Environmental', summary: 'How a business affects nature.',
+    areas: ['Clean energy', 'Carbon emissions', 'Water use', 'Waste and recycling', 'Climate risk', 'Sustainable farming'] },
+  { id: 'Social', summary: 'How a business treats people.',
+    areas: ['Fair work', 'Health and safety', 'Women in business', 'Youth jobs', 'Community impact', 'Customer protection'] },
+  { id: 'Governance', summary: 'How a business is run.',
+    areas: ['Board oversight', 'Anti-corruption', 'Open reporting', 'Risk management', 'Data privacy', 'Business ethics'] },
+];
+
+export const AUDIENCE = [
+  'Small business owners', 'Chief executive officers', 'Sustainability leads', 'Investors and lenders', 'Policy makers',
+  'Development partners', 'Manufacturers', 'Farmers and processors', 'Researchers',
+];
+
+const byId = new Map(SESSIONS.map((session) => [session.id, session]));
+export const sessionById = (id: string): Session | undefined => byId.get(id);
+export const trackName = (id: TrackId): string => TRACKS.find((track) => track.id === id)?.short ?? 'Main Hall';

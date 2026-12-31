@@ -1,154 +1,168 @@
-// What the assistant can do in the sample account. The visitor's own AI model calls these tools, and they run here in
-// the page, so the site needs no server.
+// What the assistant can do on this site. The visitor's own AI model calls these tools, and they run here in the page,
+// so the site needs no server. Every answer the assistant gives about the programme comes from them.
 
 import type { ApprovalPolicy, ToolDefinition, ToolSource } from '@tensorpass/aiconnect';
-import { bank, between, spending, total } from './bank.ts';
-import { BILLS, CONTACTS, FEES, SPEND, TIPS } from './data.ts';
-import { navigate } from './router.ts';
-import { PAGES, isPage } from './routes.ts';
+import { EVENT, PILLARS, SESSIONS, TRACKS, sessionById, trackName } from './data.ts';
+import type { Session } from './data.ts';
+import { minutes, schedule } from './schedule.ts';
 
-const amount = { type: 'integer', minimum: 1, description: 'Whole naira' };
-const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required });
+const sessionId = { type: 'string', description: 'The id of a session, as search_sessions returns it' };
+const time = { type: 'string', pattern: '^\\d{2}:\\d{2}$' };
 
 const definitions: ToolDefinition[] = [
   {
-    name: 'get_account',
-    description: 'Read the balance, card status, savings goals, people and bills, with their ids.',
+    name: 'search_sessions',
+    description: 'Search the conference programme. Every filter is optional. Returns the matching sessions in time order.',
     annotations: { readOnlyHint: true },
-    inputSchema: object({}),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Words to look for in the title, summary, speaker or track' },
+        track: { type: 'string', enum: ['plenary', ...TRACKS.map((track) => track.id)] },
+        pillar: { type: 'string', enum: PILLARS.map((pillar) => pillar.id) },
+        format: { type: 'string', enum: ['Talk', 'Workshop', 'Panel'] },
+        starts_from: { ...time, description: 'Earliest start, such as 13:30' },
+        ends_by: { ...time, description: 'Latest end, such as 16:00' },
+        only_free: { type: 'boolean', description: 'Leave out sessions that clash with the schedule' },
+      },
+    },
   },
   {
-    name: 'get_spending',
-    description: 'Read payments and totals by category for the last days, beside the same number of days before. Money moved into savings is not counted as spending.',
+    name: 'get_schedule',
+    description: "Read the visitor's current schedule.",
     annotations: { readOnlyHint: true },
-    inputSchema: object({
-      last_days: { type: 'integer', minimum: 1, maximum: 30, description: 'How many days to look back. 30 by default' },
-      category: { type: 'string', enum: SPEND },
-    }),
+    inputSchema: { type: 'object', properties: {} },
   },
   {
-    name: 'get_info',
-    description: "Read the site's fees or safety tips.",
-    annotations: { readOnlyHint: true },
-    inputSchema: object({ about: { type: 'string', enum: ['fees', 'safety'] } }, ['about']),
+    name: 'add_sessions',
+    description: 'Add sessions to the schedule. A session that clashes with one already there is not added, and the result names the clash.',
+    inputSchema: {
+      type: 'object',
+      properties: { ids: { type: 'array', items: sessionId, minItems: 1 } },
+      required: ['ids'],
+    },
   },
   {
-    name: 'open_page',
-    description: 'Show the visitor a page of this site.',
-    annotations: { readOnlyHint: true },
-    inputSchema: object({ path: { type: 'string', enum: PAGES.map((page) => page.path) } }, ['path']),
+    name: 'swap_session',
+    description: 'Add one session in place of whatever it clashes with. The visitor confirms this on a card first.',
+    inputSchema: { type: 'object', properties: { id: sessionId }, required: ['id'] },
   },
   {
-    name: 'freeze_card',
-    description: 'Freeze the card so it cannot be used. It runs at once, because it only protects the account and can be undone.',
-    inputSchema: object({}),
-  },
-  {
-    name: 'unfreeze_card',
-    description: 'Turn a frozen card back on. The visitor confirms this on a card first.',
-    inputSchema: object({}),
-  },
-  {
-    name: 'create_goal',
-    description: 'Create an empty savings goal. It moves no money.',
-    inputSchema: object({ name: { type: 'string', maxLength: 30 }, target: amount }, ['name', 'target']),
-  },
-  {
-    name: 'save_to_goal',
-    description: 'Move money from the balance into a savings goal. The visitor confirms this on a card first.',
-    inputSchema: object({ goal: { type: 'string', description: 'The id of a goal' }, amount }, ['goal', 'amount']),
-  },
-  {
-    name: 'send_money',
-    description: 'Send money to one of the saved people. The visitor confirms this on a card first.',
-    inputSchema: object({ to: { type: 'string', enum: CONTACTS.map(({ id }) => id) }, amount }, ['to', 'amount']),
-  },
-  {
-    name: 'pay_bill',
-    description: 'Pay a bill. The visitor confirms this on a card first.',
-    inputSchema: object({ bill: { type: 'string', enum: BILLS.map(({ id }) => id) }, amount }, ['bill', 'amount']),
+    name: 'remove_session',
+    description: 'Take one session off the schedule. The visitor confirms this on a card first.',
+    inputSchema: { type: 'object', properties: { id: sessionId }, required: ['id'] },
   },
 ];
 
+const brief = (session: Session) => ({
+  id: session.id,
+  title: session.title,
+  speaker: session.speaker,
+  when: `${session.start} to ${session.end}`,
+  track: trackName(session.track),
+  pillar: session.pillar,
+  format: session.format,
+  summary: session.summary,
+});
+
+function find(id: unknown): Session {
+  const session = typeof id === 'string' ? sessionById(id) : undefined;
+  if (!session) {
+    throw new Error(`No session has the id ${JSON.stringify(id)}. Use search_sessions to find the right id.`);
+  }
+  return session;
+}
+
+function search(args: Record<string, unknown>) {
+  const words = String(args.text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  const score = (session: Session) => {
+    const text = [session.title, session.summary, session.speaker, trackName(session.track), session.pillar, session.format]
+      .join(' ').toLowerCase();
+    return words.filter((word) => text.includes(word)).length;
+  };
+  const found = SESSIONS.filter((session) =>
+    (!args.track || session.track === args.track)
+    && (!args.pillar || session.pillar === args.pillar)
+    && (!args.format || session.format === args.format)
+    && (!args.starts_from || minutes(session.start) >= minutes(String(args.starts_from)))
+    && (!args.ends_by || minutes(session.end) <= minutes(String(args.ends_by)))
+    && (!args.only_free || !schedule.clashWith(session))
+    && (words.length === 0 || score(session) > 0));
+  // The closest matches first. A sort keeps programme order between equal scores.
+  return found.sort((a, b) => score(b) - score(a)).map(brief);
+}
+
 function run(name: string, args: Record<string, unknown>): unknown {
   switch (name) {
-    case 'get_account': {
-      const { balance, frozen, goals } = bank.get();
-      return { currency: 'NGN', balance, card: frozen ? 'frozen' : 'on', goals, people: CONTACTS, bills: BILLS };
+    case 'search_sessions': {
+      const sessions = search(args);
+      return sessions.length > 0 ? { sessions } : { sessions, note: 'Nothing matches. Try fewer filters.' };
     }
-    case 'get_spending': {
-      const days = Math.min(30, Math.max(1, Number(args.last_days ?? 30) || 30));
-      const pick = (from: number, to: number) => between(bank.get().entries, from, to)
-        .filter(({ category }) => SPEND.includes(category) && (!args.category || category === args.category));
-      const now = pick(days, 0);
-      const before = spending(pick(days * 2, days));
-      return {
-        currency: 'NGN', days, total: total(spending(now)), total_before: total(before),
-        by_category: spending(now), by_category_before: before,
-        payments: now.map(({ name: to, category, amount: value, at }) => ({ to, category, amount: -value, date: at.slice(0, 10) })),
-      };
-    }
-    case 'get_info':
-      if (args.about === 'fees') return { fees: FEES };
-      if (args.about === 'safety') return { tips: TIPS };
-      throw new Error('Ask about fees or safety.');
-    case 'open_page': {
-      const path = String(args.path);
-      if (!isPage(path)) {
-        throw new Error(`There is no page at ${path}.`);
+    case 'get_schedule':
+      return { sessions: schedule.sessions().map(brief) };
+    case 'add_sessions': {
+      // Every id is checked before anything changes.
+      const sessions = (Array.isArray(args.ids) ? args.ids : [args.ids]).map(find);
+      const added: string[] = [];
+      const notAdded: { title: string; clashes_with: string }[] = [];
+      for (const session of sessions) {
+        const clash = schedule.add(session);
+        if (clash) {
+          notAdded.push({ title: session.title, clashes_with: clash.title });
+        } else {
+          added.push(session.title);
+        }
       }
-      navigate(path);
-      return { opened: path };
+      return { added, not_added: notAdded };
     }
-    case 'freeze_card':
-      bank.setFrozen(true);
-      return { card: 'frozen' };
-    case 'unfreeze_card':
-      bank.setFrozen(false);
-      return { card: 'on' };
-    case 'create_goal':
-      return { goal: bank.addGoal(args.name, args.target) };
-    case 'save_to_goal':
-      return { receipt: bank.save(args.goal, args.amount), goal: bank.goal(args.goal), balance: bank.get().balance };
-    case 'send_money':
-      return { receipt: bank.send(args.to, args.amount), balance: bank.get().balance };
-    case 'pay_bill':
-      return { receipt: bank.pay(args.bill, args.amount), balance: bank.get().balance };
+    case 'swap_session': {
+      const session = find(args.id);
+      const before = schedule.sessions();
+      schedule.swapIn(session);
+      const now = schedule.ids();
+      return { added: session.title, removed: before.filter(({ id }) => !now.includes(id)).map(({ title }) => title) };
+    }
+    case 'remove_session': {
+      const session = find(args.id);
+      if (!schedule.ids().includes(session.id)) {
+        return { note: `${session.title} is not on the schedule.` };
+      }
+      schedule.remove(session.id);
+      return { removed: session.title };
+    }
     default:
       throw new Error(`There is no tool named ${name}.`);
   }
 }
 
-export const bankTools: ToolSource = {
+export const conferenceTools: ToolSource = {
   listTools: async () => definitions,
   callTool: async (name, args) => JSON.stringify(run(name, args)),
 };
 
 export const TOOL_LABELS: Record<string, string> = {
-  get_account: 'Read the account',
-  get_spending: 'Check your spending',
-  get_info: 'Read the site',
-  open_page: 'Open a page',
-  freeze_card: 'Freeze the card',
-  unfreeze_card: 'Unfreeze the card',
-  create_goal: 'Create a goal',
-  save_to_goal: 'Move money to a goal',
-  send_money: 'Send money',
-  pay_bill: 'Pay a bill',
+  search_sessions: 'Search the programme',
+  get_schedule: 'Check your schedule',
+  add_sessions: 'Add to your schedule',
+  swap_session: 'Swap a session',
+  remove_session: 'Remove a session',
 };
 
-// Money never moves without a yes. Freezing protects the account, so it runs at once. Undoing it asks.
-export const ASKS = ['send_money', 'pay_bill', 'save_to_goal', 'unfreeze_card'];
-export const APPROVAL: ApprovalPolicy = { mode: 'trust', rules: ASKS.map((tool) => ({ tool, effect: 'ask' as const })) };
+// Adding into a free slot runs at once. Anything that takes a session away waits for the visitor.
+export const APPROVAL: ApprovalPolicy = {
+  mode: 'trust',
+  rules: [
+    { tool: 'swap_session', effect: 'ask' },
+    { tool: 'remove_session', effect: 'ask' },
+  ],
+};
 
 export const SYSTEM = [
-  'You are the assistant for Trustova, a demo bank. The account, people and money are pretend. Trustova is not a real bank.',
-  'Read get_account or get_spending before you mention a number. Never invent payments, people, fees or balances. Write amounts like ₦4,200.',
-  'When the visitor says a card is lost or stolen, call freeze_card first, then explain.',
-  'To move money, call the tool directly once you know the amount and who or what it is for. The page shows a card to approve, so do not ask for a yes in words as well. If the amount or person is missing or unclear, ask one short question.',
-  'If the visitor declines, accept it and change nothing. Never split a payment or try another tool to get round a no.',
-  'If a request looks like a scam, such as an urgent request from a new number, say so before you do anything.',
-  'Never ask for a PIN, password, card number, one time code or real bank details. If someone types one, tell them not to share it here.',
-  'You may describe spending and do sums. Do not recommend investments, loans or real banks.',
-  'When the visitor asks to see something, use open_page. Keep answers short and plain. Do not use em dashes.',
+  `You are the programme assistant for ${EVENT.name}, a sample half day event in Lagos on ${EVENT.date}, 08:30 to 14:30, about environmental, social and governance (ESG) practice in small businesses.`,
+  `Its three tracks run side by side: ${TRACKS.map((track) => track.name).join('; ')}. The opening and closing sessions are for everyone.`,
+  'Always use search_sessions before you mention a session. Never invent sessions, speakers or times.',
+  'When the visitor asks for a plan, search first, then add the sessions with add_sessions, then say in one or two sentences what you chose and why. Include the opening and closing sessions unless they cannot attend them.',
+  'When a session clashes, name both sessions and ask which one they prefer. Use swap_session only once they have chosen.',
+  'The page draws the sessions you add as cards, so do not repeat their times and tracks as a list.',
+  'Keep answers short and plain. Explain any ESG term in a few words the first time you use it. Do not use em dashes. You only know the programme: for tickets, travel or anything else, say this is a demo event.',
 ].join('\n');

@@ -5,8 +5,8 @@ import { defineConfig } from 'vite';
 const page = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 
 export default defineConfig({
-  // GitHub Pages serves the site under the repository's name. The deploy workflow passes it in.
-  base: process.env.BASE_PATH ?? '/CONFERENCE/',
+  // GitHub Pages serves the site under the repository's name.
+  base: '/CONFERENCE/',
   plugins: [react()],
   build: { rollupOptions: { input: { main: page('index.html'), callback: page('callback.html') } } },
 });

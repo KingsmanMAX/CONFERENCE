@@ -1,66 +1,62 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bank, between, spending, total } from './bank.ts';
-import { APPROVAL, ASKS, bankTools } from './tools.ts';
+import { BREAKS, SESSIONS } from './data.ts';
+import { clashes, minutes, schedule, toCalendar } from './schedule.ts';
+import { conferenceTools } from './tools.ts';
 
-const call = async (name: string, args = {}) => JSON.parse(await bankTools.callTool(name, args) as string);
-beforeEach(() => bank.reset());
+const call = async (name: string, args = {}) => JSON.parse(await conferenceTools.callTool(name, args) as string);
+const ids = (result: { sessions: { id: string }[] }) => result.sessions.map(({ id }) => id);
 
-describe('money', () => {
-  it('leaves the balance and arrives in the list', async () => {
-    const { balance, receipt } = await call('send_money', { to: 'bola', amount: 5000 });
-    expect(balance).toBe(120000);
-    expect(receipt).toMatchObject({ name: 'Bola Adewumi', amount: -5000, category: 'People' });
-    expect(bank.get().entries[0].id).toBe(receipt.id);
-  });
-  it.each([0, -50, 1.5, 125001, '500', Number.NaN])('refuses the amount %s and changes nothing', async (amount) => {
-    const before = bank.get();
-    await expect(call('send_money', { to: 'bola', amount })).rejects.toThrow();
-    await expect(call('save_to_goal', { goal: 'phone', amount })).rejects.toThrow();
-    await expect(call('pay_bill', { bill: 'power', amount })).rejects.toThrow();
-    expect(bank.get()).toBe(before);
-  });
-  it('refuses a person who is not saved', async () => {
-    await expect(call('send_money', { to: 'stranger', amount: 10 })).rejects.toThrow('bola');
-  });
-  it('moves savings without losing any', async () => {
-    const saved = bank.goal('phone').saved;
-    const { goal, balance } = await call('save_to_goal', { goal: 'phone', amount: 10000 });
-    expect(goal.saved - saved).toBe(10000);
-    expect(balance).toBe(115000);
-  });
-  it('does not count savings as spending', async () => {
-    const before = (await call('get_spending')).total;
-    await call('save_to_goal', { goal: 'phone', amount: 10000 });
-    expect((await call('get_spending')).total).toBe(before);
-  });
-});
+beforeEach(() => schedule.clear());
 
-describe('spending', () => {
-  it('adds up to its payments', async () => {
-    const result = await call('get_spending', { last_days: 30 });
-    expect(result.total).toBe(result.payments.reduce((sum: number, { amount }: { amount: number }) => sum + amount, 0));
-    expect(result.total).toBe(total(spending(between(bank.get().entries, 30))));
-    expect(result.total_before).toBeGreaterThan(0);
-  });
-});
-
-describe('approval', () => {
-  it('asks before every tool that moves money or unfreezes', async () => {
-    const tools = await bankTools.listTools();
-    const free = tools.filter(({ name }) => !ASKS.includes(name)).map(({ name }) => name);
-    const args = { to: 'bola', bill: 'power', goal: 'phone', name: 'Trip', target: 100, amount: 100, about: 'fees', path: '/' };
-    for (const name of free.filter((tool) => tool !== 'open_page')) {
-      const { balance } = bank.get();
-      await call(name, args);
-      expect(bank.get().balance, name).toBe(balance);
+describe('programme', () => {
+  it('has unique ids and never double books a track or a speaker', () => {
+    expect(new Set(SESSIONS.map(({ id }) => id)).size).toBe(SESSIONS.length);
+    for (const a of SESSIONS) {
+      for (const b of SESSIONS) {
+        if (clashes(a, b)) {
+          expect(a.track, `${a.id} and ${b.id}`).not.toBe(b.track);
+          expect(a.speaker, `${a.id} and ${b.id}`).not.toBe(b.speaker);
+          expect(a.track).not.toBe('plenary');
+        }
+      }
     }
-    expect(free).not.toContain('unfreeze_card');
-    expect(APPROVAL.rules).toHaveLength(4);
   });
-  it('freezes and unfreezes', async () => {
-    expect((await call('freeze_card')).card).toBe('frozen');
-    expect(bank.get().frozen).toBe(true);
-    await call('unfreeze_card');
-    expect(bank.get().frozen).toBe(false);
+  it('keeps breaks free', () => {
+    for (const session of SESSIONS) {
+      for (const pause of BREAKS) {
+        expect(minutes(session.start) < minutes(pause.end) && minutes(pause.start) < minutes(session.end)).toBe(false);
+      }
+    }
   });
+});
+
+describe('tools', () => {
+  it('filters by track and time', async () => {
+    expect(ids(await call('search_sessions', { track: 'climate', ends_by: '12:00' }))).toEqual(['energy-bill', 'carbon-count']);
+  });
+  it('adds what fits and names the clash', async () => {
+    expect(await call('add_sessions', { ids: ['carbon-count', 'deal-room'] })).toEqual({
+      added: ['Count your carbon'], not_added: [{ title: 'Deal Room', clashes_with: 'Count your carbon' }],
+    });
+    expect(schedule.ids()).toEqual(['carbon-count']);
+  });
+  it('changes nothing when one id is wrong', async () => {
+    await expect(call('add_sessions', { ids: ['opening', 'nope'] })).rejects.toThrow('nope');
+    expect(schedule.ids()).toEqual([]);
+  });
+  it('swaps out every session in the way', async () => {
+    await call('add_sessions', { ids: ['carbon-count', 'flood-ready'] });
+    expect((await call('swap_session', { id: 'deal-room' })).removed).toEqual(['Count your carbon', 'Ready for floods and heat']);
+    expect(schedule.ids()).toEqual(['deal-room']);
+  });
+  it('leaves out sessions that clash when asked for free ones', async () => {
+    await call('add_sessions', { ids: ['deal-room'] });
+    expect(ids(await call('search_sessions', { only_free: true }))).not.toContain('fair-supply');
+  });
+});
+
+it('writes one calendar event per session', () => {
+  const file = toCalendar(SESSIONS.slice(0, 2));
+  expect(file.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+  expect(file).toContain('DTSTART;TZID=Africa/Lagos:20271118T090000');
 });

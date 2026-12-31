@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AiConnect } from '@tensorpass/aiconnect';
 import { AiConnectProvider } from '@tensorpass/aiconnect-react';
+import '@fontsource/anton/latin-400.css';
 import '@fontsource-variable/roboto/index.css';
 import '@tensorpass/aiconnect-react/styles.css';
 import './styles.css';
