@@ -10,10 +10,12 @@ TableMark Conference is a demo. The event, its speakers and its sessions are inv
 
 ## What it does
 
-- Shows a half day with three tracks and ten sessions, drawn to time.
-- Builds your schedule by tapping sessions or asking the assistant.
+- Has 26 linked pages: tracks, sessions, speakers, awards, resources and a personal pass.
+- Builds your schedule from any session, or by asking the assistant.
 - Spots clashes. The assistant never drops a session without asking you first.
-- Saves your schedule in the browser and exports it to your calendar.
+- Opens the right page for you when you ask the assistant to show you something.
+- Scores a six question ESG check and lets the assistant plan around the result.
+- Moves: spinning turbines, drifting leaves and a footprint that blows into place. One button pauses it all, and it starts paused for people whose device asks for less motion.
 
 ## Run it
 
@@ -32,11 +34,13 @@ Without a key, visitors can still connect AI Wallet or OpenRouter.
 
 ## How it uses AI Connect
 
-The assistant has five tools, in [`src/tools.ts`](src/tools.ts). They run in the page, so there is no server.
+The assistant has seven tools, in [`src/tools.ts`](src/tools.ts). They run in the page, so there is no server.
 
 | Tool | What it does | Asks first |
 | --- | --- | --- |
 | `search_sessions` | Finds sessions by track, focus area, format or time | No |
+| `get_info` | Reads the speakers, awards, ESG terms and focus areas | No |
+| `open_page` | Opens a page of the site | No |
 | `get_schedule` | Reads your schedule | No |
 | `add_sessions` | Adds sessions to free slots and reports clashes | No |
 | `swap_session` | Replaces the sessions a new one clashes with | Yes |

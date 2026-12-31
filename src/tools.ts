@@ -2,8 +2,10 @@
 // so the site needs no server. Every answer the assistant gives about the programme comes from them.
 
 import type { ApprovalPolicy, ToolDefinition, ToolSource } from '@tensorpass/aiconnect';
-import { EVENT, PILLARS, SESSIONS, TRACKS, sessionById, trackName } from './data.ts';
+import { AWARDS, AWARD_STEPS, EVENT, GLOSSARY, PILLARS, SESSIONS, SPEAKERS, TRACKS, sessionById, trackName } from './data.ts';
 import type { Session } from './data.ts';
+import { navigate } from './router.ts';
+import { PAGES, isPage } from './routes.ts';
 import { minutes, schedule } from './schedule.ts';
 
 const sessionId = { type: 'string', description: 'The id of a session, as search_sessions returns it' };
@@ -25,6 +27,26 @@ const definitions: ToolDefinition[] = [
         ends_by: { ...time, description: 'Latest end, such as 16:00' },
         only_free: { type: 'boolean', description: 'Leave out sessions that clash with the schedule' },
       },
+    },
+  },
+  {
+    name: 'get_info',
+    description: 'Read what the site says about its speakers, awards, ESG terms or focus areas.',
+    annotations: { readOnlyHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: { about: { type: 'string', enum: ['speakers', 'awards', 'terms', 'focus_areas'] } },
+      required: ['about'],
+    },
+  },
+  {
+    name: 'open_page',
+    description: 'Show the visitor a page of this site. Use it when they ask to see something, or when a page answers better than words.',
+    annotations: { readOnlyHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: { path: { type: 'string', enum: PAGES.map((page) => page.path) } },
+      required: ['path'],
     },
   },
   {
@@ -98,6 +120,22 @@ function run(name: string, args: Record<string, unknown>): unknown {
       const sessions = search(args);
       return sessions.length > 0 ? { sessions } : { sessions, note: 'Nothing matches. Try fewer filters.' };
     }
+    case 'get_info':
+      switch (args.about) {
+        case 'speakers': return { speakers: SPEAKERS };
+        case 'awards': return { awards: AWARDS, how_to_enter: AWARD_STEPS };
+        case 'terms': return { terms: GLOSSARY };
+        case 'focus_areas': return { focus_areas: PILLARS };
+        default: throw new Error('Ask about speakers, awards, terms or focus_areas.');
+      }
+    case 'open_page': {
+      const path = String(args.path);
+      if (!isPage(path)) {
+        throw new Error(`There is no page at ${path}.`);
+      }
+      navigate(path);
+      return { opened: path };
+    }
     case 'get_schedule':
       return { sessions: schedule.sessions().map(brief) };
     case 'add_sessions': {
@@ -142,6 +180,8 @@ export const conferenceTools: ToolSource = {
 
 export const TOOL_LABELS: Record<string, string> = {
   search_sessions: 'Search the programme',
+  get_info: 'Read the site',
+  open_page: 'Open a page',
   get_schedule: 'Check your schedule',
   add_sessions: 'Add to your schedule',
   swap_session: 'Swap a session',
@@ -163,6 +203,7 @@ export const SYSTEM = [
   'Always use search_sessions before you mention a session. Never invent sessions, speakers or times.',
   'When the visitor asks for a plan, search first, then add the sessions with add_sessions, then say in one or two sentences what you chose and why. Include the opening and closing sessions unless they cannot attend them.',
   'When a session clashes, name both sessions and ask which one they prefer. Use swap_session only once they have chosen.',
+  'Use get_info for speakers, awards and ESG terms. When the visitor asks to see something, open its page with open_page.',
   'The page draws the sessions you add as cards, so do not repeat their times and tracks as a list.',
-  'Keep answers short and plain. Explain any ESG term in a few words the first time you use it. Do not use em dashes. You only know the programme: for tickets, travel or anything else, say this is a demo event.',
+  'Keep answers short and plain. Explain any ESG term in a few words the first time you use it. Do not use em dashes. You only know what your tools return: for tickets, travel or anything else, say this is a demo event.',
 ].join('\n');

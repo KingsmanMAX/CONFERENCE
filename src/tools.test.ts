@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BREAKS, SESSIONS } from './data.ts';
+import { BREAKS, SESSIONS, speakerNamed } from './data.ts';
 import { clashes, minutes, schedule, toCalendar } from './schedule.ts';
+import { PAGES } from './routes.ts';
 import { conferenceTools } from './tools.ts';
 
 const call = async (name: string, args = {}) => JSON.parse(await conferenceTools.callTool(name, args) as string);
@@ -21,6 +22,14 @@ describe('programme', () => {
       }
     }
   });
+  it('has a page for every session and speaker', () => {
+    expect(new Set(PAGES.map(({ path }) => path)).size).toBe(PAGES.length);
+    for (const session of SESSIONS) {
+      expect(PAGES.some(({ path }) => path === `/sessions/${session.id}`)).toBe(true);
+      expect(session.learn).toHaveLength(3);
+      expect(session.speaker === 'All speakers' || speakerNamed(session.speaker)).toBeTruthy();
+    }
+  });
   it('keeps breaks free', () => {
     for (const session of SESSIONS) {
       for (const pause of BREAKS) {
@@ -39,6 +48,9 @@ describe('tools', () => {
       added: ['Count your carbon'], not_added: [{ title: 'Deal Room', clashes_with: 'Count your carbon' }],
     });
     expect(schedule.ids()).toEqual(['carbon-count']);
+  });
+  it('refuses to open a page that is not on the site', async () => {
+    await expect(call('open_page', { path: 'https://example.com' })).rejects.toThrow('no page');
   });
   it('changes nothing when one id is wrong', async () => {
     await expect(call('add_sessions', { ids: ['opening', 'nope'] })).rejects.toThrow('nope');
