@@ -2,10 +2,10 @@
 // appears on the page at once. It is kept in this browser only.
 
 import { useSyncExternalStore } from 'react';
-import { SESSIONS, dayOf, roomName, sessionById } from './data.ts';
+import { EVENT, SESSIONS, sessionById, trackName } from './data.ts';
 import type { Session } from './data.ts';
 
-const STORAGE_KEY = 'fieldwork-schedule';
+const STORAGE_KEY = 'tablemark-schedule';
 
 export const minutes = (time: string): number => {
   const [hours, mins] = time.split(':').map(Number);
@@ -13,7 +13,7 @@ export const minutes = (time: string): number => {
 };
 
 export const clashes = (a: Session, b: Session): boolean =>
-  a.id !== b.id && a.day === b.day && minutes(a.start) < minutes(b.end) && minutes(b.start) < minutes(a.end);
+  a.id !== b.id && minutes(a.start) < minutes(b.end) && minutes(b.start) < minutes(a.end);
 
 function read(): string[] {
   try {
@@ -41,7 +41,7 @@ export const schedule = {
   ids: () => picked,
   // In time order, whatever order they were added in.
   sessions: (): Session[] => SESSIONS.filter((session) => picked.includes(session.id)).sort(
-    (a, b) => (a.day === b.day ? minutes(a.start) - minutes(b.start) : a.day === 'wed' ? -1 : 1),
+    (a, b) => minutes(a.start) - minutes(b.start),
   ),
   clashWith: (session: Session): Session | undefined =>
     schedule.sessions().find((other) => clashes(session, other)),
@@ -70,20 +70,17 @@ export const useSchedule = () => useSyncExternalStore(schedule.subscribe, schedu
 const stamp = (iso: string, time: string) => `${iso.replaceAll('-', '')}T${time.replace(':', '')}00`;
 const escapeText = (text: string) => text.replace(/[\\;,]/g, (mark) => `\\${mark}`);
 
-// An iCalendar file of the schedule, in Manchester time.
+// An iCalendar file of the schedule, in Lagos time.
 export function toCalendar(sessions: Session[]): string {
-  const events = sessions.flatMap((session) => {
-    const { iso } = dayOf(session.day);
-    return [
+  const events = sessions.flatMap((session) => [
       'BEGIN:VEVENT',
-      `UID:${session.id}@fieldwork-2027.example`,
+      `UID:${session.id}@tablemark.example`,
       `DTSTAMP:${stamp('2027-01-01', '00:00')}Z`,
-      `DTSTART;TZID=Europe/London:${stamp(iso, session.start)}`,
-      `DTEND;TZID=Europe/London:${stamp(iso, session.end)}`,
+      `DTSTART;TZID=Africa/Lagos:${stamp(EVENT.iso, session.start)}`,
+      `DTEND;TZID=Africa/Lagos:${stamp(EVENT.iso, session.end)}`,
       `SUMMARY:${escapeText(session.title)}`,
-      `LOCATION:${escapeText(roomName(session.room))}`,
+      `LOCATION:${escapeText(trackName(session.track))}`,
       'END:VEVENT',
-    ];
-  });
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fieldwork//Demo//EN', ...events, 'END:VCALENDAR', ''].join('\r\n');
+  ]);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TableMark Conference//Demo//EN', ...events, 'END:VCALENDAR', ''].join('\r\n');
 }

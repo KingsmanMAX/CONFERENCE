@@ -1,16 +1,16 @@
-# Fieldwork
+# TableMark Conference
 
-A conference programme with an assistant that plans your two days. It is built with [AI Connect](https://github.com/tensorpass/aiconnect), so each visitor uses their own AI account and the site pays nothing per answer.
+A sample ESG conference site with an assistant that plans your day. It is built with [AI Connect](https://github.com/tensorpass/aiconnect), so each visitor uses their own AI account and the site pays nothing per answer.
 
 ![The assistant asks before it swaps two sessions that clash](docs/assistant.png)
 
 [Open the live demo](https://kingsmanmax.github.io/CONFERENCE/)
 
-Fieldwork is a made up event. Its speakers and sessions are invented for this demo.
+TableMark Conference is a demo. The event, its speakers and its sessions are invented. ESG stands for environmental, social and governance.
 
 ## What it does
 
-- Shows two days, three rooms and 25 sessions, drawn to time.
+- Shows a half day with three tracks and ten sessions, drawn to time.
 - Builds your schedule by tapping sessions or asking the assistant.
 - Spots clashes. The assistant never drops a session without asking you first.
 - Saves your schedule in the browser and exports it to your calendar.
@@ -36,7 +36,7 @@ The assistant has five tools, in [`src/tools.ts`](src/tools.ts). They run in the
 
 | Tool | What it does | Asks first |
 | --- | --- | --- |
-| `search_sessions` | Finds sessions by topic, day, room, format or time | No |
+| `search_sessions` | Finds sessions by track, focus area, format or time | No |
 | `get_schedule` | Reads your schedule | No |
 | `add_sessions` | Adds sessions to free slots and reports clashes | No |
 | `swap_session` | Replaces the sessions a new one clashes with | Yes |
@@ -57,4 +57,6 @@ npm run build
 
 ## Credits
 
-Built with help from Claude Opus 5.6. Released under the [MIT licence](LICENSE).
+Designed in Figma by KingsmanMAX. Built with help from Claude Opus 5.6.
+
+The code is released under the [MIT licence](LICENSE). The photos in `src/images` are stock images and are not covered by it.

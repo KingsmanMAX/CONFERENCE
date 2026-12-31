@@ -11,8 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^6.0.3",
-    "@fontsource/atkinson-hyperlegible": "^6.0.1",
+    "@fontsource-variable/roboto": "^6.0.1",
+    "@fontsource/anton": "^6.0.2",
     "@tensorpass/aiconnect": "^0.1.30",
     "@tensorpass/aiconnect-react": "^0.1.30",
     "react": "^19.3.1",

@@ -2,7 +2,7 @@
 // so the site needs no server. Every answer the assistant gives about the programme comes from them.
 
 import type { ApprovalPolicy, ToolDefinition, ToolSource } from '@tensorpass/aiconnect';
-import { DAYS, ROOMS, SESSIONS, TOPICS, dayOf, roomName, sessionById } from './data.ts';
+import { EVENT, PILLARS, SESSIONS, TRACKS, sessionById, trackName } from './data.ts';
 import type { Session } from './data.ts';
 import { minutes, schedule } from './schedule.ts';
 
@@ -17,10 +17,9 @@ const definitions: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: 'Words to look for in the title, summary, speaker or topic' },
-        day: { type: 'string', enum: DAYS.map((day) => day.id) },
-        room: { type: 'string', enum: ROOMS.map((room) => room.id) },
-        topic: { type: 'string', enum: TOPICS },
+        text: { type: 'string', description: 'Words to look for in the title, summary, speaker or track' },
+        track: { type: 'string', enum: ['plenary', ...TRACKS.map((track) => track.id)] },
+        pillar: { type: 'string', enum: PILLARS.map((pillar) => pillar.id) },
         format: { type: 'string', enum: ['Talk', 'Workshop', 'Panel'] },
         starts_from: { ...time, description: 'Earliest start, such as 13:30' },
         ends_by: { ...time, description: 'Latest end, such as 16:00' },
@@ -59,11 +58,10 @@ const brief = (session: Session) => ({
   id: session.id,
   title: session.title,
   speaker: session.speaker,
-  when: `${dayOf(session.day).name} ${session.start} to ${session.end}`,
-  room: roomName(session.room),
-  topic: session.topic,
+  when: `${session.start} to ${session.end}`,
+  track: trackName(session.track),
+  pillar: session.pillar,
   format: session.format,
-  level: session.level,
   summary: session.summary,
 });
 
@@ -78,14 +76,13 @@ function find(id: unknown): Session {
 function search(args: Record<string, unknown>) {
   const words = String(args.text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   const score = (session: Session) => {
-    const text = [session.title, session.summary, session.speaker, session.role, session.topic, session.format]
+    const text = [session.title, session.summary, session.speaker, trackName(session.track), session.pillar, session.format]
       .join(' ').toLowerCase();
     return words.filter((word) => text.includes(word)).length;
   };
   const found = SESSIONS.filter((session) =>
-    (!args.day || session.day === args.day)
-    && (!args.room || session.room === args.room)
-    && (!args.topic || session.topic === args.topic)
+    (!args.track || session.track === args.track)
+    && (!args.pillar || session.pillar === args.pillar)
     && (!args.format || session.format === args.format)
     && (!args.starts_from || minutes(session.start) >= minutes(String(args.starts_from)))
     && (!args.ends_by || minutes(session.end) <= minutes(String(args.ends_by)))
@@ -161,10 +158,11 @@ export const APPROVAL: ApprovalPolicy = {
 };
 
 export const SYSTEM = [
-  'You are the programme assistant for Fieldwork 2027, a two day conference in Manchester on 12 and 13 May 2027 for people who design tools for demanding jobs.',
+  `You are the programme assistant for ${EVENT.name}, a sample half day event in Lagos on ${EVENT.date}, 08:30 to 14:30, about environmental, social and governance (ESG) practice in small businesses.`,
+  `Its three tracks run side by side: ${TRACKS.map((track) => track.name).join('; ')}. The opening and closing sessions are for everyone.`,
   'Always use search_sessions before you mention a session. Never invent sessions, speakers or times.',
-  'When the visitor asks for a plan, search first, then add the sessions with add_sessions, then say in one or two sentences what you chose and why. Leave lunch (12:30 to 13:30) and coffee (15:00 to 15:30) free.',
+  'When the visitor asks for a plan, search first, then add the sessions with add_sessions, then say in one or two sentences what you chose and why. Include the opening and closing sessions unless they cannot attend them.',
   'When a session clashes, name both sessions and ask which one they prefer. Use swap_session only once they have chosen.',
-  'The page draws the sessions you add as cards, so do not repeat their times and rooms as a list.',
-  'Keep answers short and plain. Do not use em dashes. You only know the programme: for tickets, travel or anything else, say this is a demo event.',
+  'The page draws the sessions you add as cards, so do not repeat their times and tracks as a list.',
+  'Keep answers short and plain. Explain any ESG term in a few words the first time you use it. Do not use em dashes. You only know the programme: for tickets, travel or anything else, say this is a demo event.',
 ].join('\n');
